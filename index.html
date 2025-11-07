@@ -1,216 +1,120 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <title>Flappy Auto</title>
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simple AI Chatbot</title>
   <style>
     body {
-      margin: 0;
-      background: linear-gradient(#aeeeff, #87ceeb);
+      background: #f1f1f1;
       font-family: Arial, sans-serif;
       display: flex;
-      flex-direction: column;
+      justify-content: center;
       align-items: center;
+      height: 100vh;
     }
-    h1 { margin: 10px; }
-    canvas {
-      background: #87ceeb;
-      display: block;
-      border-radius: 8px;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-    }
-    .controls {
-      margin: 8px;
+    .chatbox {
+      width: 400px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
       display: flex;
-      gap: 8px;
-      align-items: center;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .messages {
+      flex: 1;
+      padding: 15px;
+      overflow-y: auto;
+    }
+    .message {
+      margin-bottom: 10px;
+      line-height: 1.4em;
+    }
+    .bot {
+      background: #e0f0ff;
+      padding: 8px 12px;
+      border-radius: 12px;
+      align-self: flex-start;
+      max-width: 80%;
+    }
+    .user {
+      background: #c8ffc8;
+      padding: 8px 12px;
+      border-radius: 12px;
+      align-self: flex-end;
+      max-width: 80%;
+    }
+    .input-area {
+      display: flex;
+      border-top: 1px solid #ddd;
+    }
+    input {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      outline: none;
     }
     button {
-      padding: 6px 12px;
-      border: none;
-      border-radius: 6px;
-      background: #4caf50;
+      background: #007bff;
       color: white;
+      border: none;
+      padding: 10px 15px;
       cursor: pointer;
     }
-    button:hover { background: #43a047; }
-    .hud {
-      margin: 4px;
-      font-size: 16px;
-    }
+    button:hover { background: #0056b3; }
   </style>
 </head>
 <body>
-  <h1>Flappy Auto 🐤</h1>
-  <div class="controls">
-    <button id="startBtn">Start</button>
-    <button id="resetBtn">Reset</button>
-    <button id="autoBtn">Autopilot: ON</button>
-    <label>Speed <input id="speed" type="range" min="1" max="6" value="2"></label>
+  <div class="chatbox">
+    <div class="messages" id="messages">
+      <div class="message bot">Hello! I'm your simple AI assistant 🤖. Ask me anything!</div>
+    </div>
+    <div class="input-area">
+      <input type="text" id="userInput" placeholder="Type your message..." />
+      <button onclick="sendMessage()">Send</button>
+    </div>
   </div>
-  <div class="hud">
-    Score: <span id="score">0</span> |
-    Best: <span id="best">0</span>
-  </div>
-  <canvas id="game" width="480" height="640"></canvas>
 
   <script>
-    const canvas = document.getElementById("game");
-    const ctx = canvas.getContext("2d");
-    const startBtn = document.getElementById("startBtn");
-    const resetBtn = document.getElementById("resetBtn");
-    const autoBtn = document.getElementById("autoBtn");
-    const scoreEl = document.getElementById("score");
-    const bestEl = document.getElementById("best");
-    const speedEl = document.getElementById("speed");
+    const messages = document.getElementById('messages');
+    const input = document.getElementById('userInput');
 
-    const WIDTH = 480, HEIGHT = 640, GROUND = 40;
-    const GRAVITY = 0.55, FLAP = -9, GAP = 150, PIPE_W = 70;
-    let autopilot = true, running = false, frame = 0;
-    let score = 0, best = Number(localStorage.getItem("flappy_best") || 0);
-    bestEl.textContent = best;
-    let pipes = [];
-    let bird = {x:90, y:HEIGHT/2, vy:0, r:12};
-    let alive = true;
-
-    function resetGame() {
-      bird = {x:90, y:HEIGHT/2, vy:0, r:12};
-      pipes = [];
-      frame = 0;
-      score = 0;
-      alive = true;
-      scoreEl.textContent = score;
-      drawStart();
+    function appendMessage(text, sender) {
+      const div = document.createElement('div');
+      div.classList.add('message', sender);
+      div.textContent = text;
+      messages.appendChild(div);
+      messages.scrollTop = messages.scrollHeight;
     }
 
-    function spawnPipe() {
-      const top = Math.random()*(HEIGHT - GAP - 120) + 40;
-      pipes.push({x: WIDTH + 20, top, scored:false});
+    function getBotReply(text) {
+      text = text.toLowerCase();
+      if (text.includes("hello") || text.includes("hi")) return "Hey there! 👋 How can I help you today?";
+      if (text.includes("how are you")) return "I'm just code, but I’m doing great! 😄";
+      if (text.includes("your name")) return "I'm a simple HTML AI bot!";
+      if (text.includes("bye")) return "Goodbye! 👋 Have a nice day!";
+      if (text.includes("time")) return "Current time is: " + new Date().toLocaleTimeString();
+      if (text.includes("date")) return "Today's date is: " + new Date().toLocaleDateString();
+      if (text.includes("joke")) return "😂 Why don’t programmers like nature? It has too many bugs!";
+      return "Hmm... I’m not sure about that 🤔";
     }
 
-    function flap() { if(alive) bird.vy = FLAP; }
-
-    function update() {
-      frame++;
-      const speed = Number(speedEl.value);
-      if (frame % Math.max(40, 90 - speed * 10) === 0) spawnPipe();
-
-      // bird physics
-      bird.vy += GRAVITY;
-      bird.y += bird.vy;
-
-      // move pipes
-      pipes.forEach(p => p.x -= speed);
-
-      // remove old pipes & update score
-      pipes = pipes.filter(p => p.x + PIPE_W > -50);
-      pipes.forEach(p => {
-        if (!p.scored && p.x + PIPE_W < bird.x) {
-          p.scored = true;
-          score++;
-          scoreEl.textContent = score;
-        }
-      });
-
-      // autopilot AI
-      if (autopilot && alive) {
-        const next = pipes.find(p => p.x + PIPE_W > bird.x - 10);
-        if (next) {
-          const target = next.top + GAP / 2;
-          const predicted = bird.y + bird.vy * 8 + 0.5 * GRAVITY * 64;
-          if (predicted > target + 10) bird.vy = FLAP;
-        }
-      }
-
-      // collisions
-      if (bird.y + bird.r >= HEIGHT - GROUND) alive = false;
-      if (bird.y - bird.r <= 0) { bird.y = bird.r + 1; bird.vy = 0; }
-      for (const p of pipes) {
-        if (bird.x + bird.r > p.x && bird.x - bird.r < p.x + PIPE_W) {
-          if (bird.y - bird.r < p.top || bird.y + bird.r > p.top + GAP)
-            alive = false;
-        }
-      }
-
-      // best score
-      if (!alive && score > best) {
-        best = score;
-        localStorage.setItem("flappy_best", best);
-        bestEl.textContent = best;
-      }
+    function sendMessage() {
+      const text = input.value.trim();
+      if (!text) return;
+      appendMessage(text, 'user');
+      input.value = '';
+      setTimeout(() => {
+        const reply = getBotReply(text);
+        appendMessage(reply, 'bot');
+      }, 600);
     }
 
-    function render() {
-      ctx.fillStyle = "#87CEEB";
-      ctx.fillRect(0, 0, WIDTH, HEIGHT);
-      ctx.fillStyle = "#7C4A11";
-      ctx.fillRect(0, HEIGHT - GROUND, WIDTH, GROUND);
-
-      ctx.fillStyle = "#388E3C";
-      for (const p of pipes) {
-        ctx.fillRect(p.x, 0, PIPE_W, p.top);
-        ctx.fillRect(p.x, p.top + GAP, PIPE_W, HEIGHT - p.top - GAP - GROUND);
-      }
-
-      ctx.beginPath();
-      ctx.fillStyle = "#FFEE58";
-      ctx.arc(bird.x, bird.y, bird.r, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "rgba(0,0,0,0.5)";
-      ctx.font = "24px Arial";
-      ctx.fillText(`Score: ${score}`, 10, 30);
-      ctx.fillText(`Best: ${best}`, 10, 60);
-
-      if (!alive) {
-        ctx.fillStyle = "rgba(0,0,0,0.6)";
-        ctx.fillRect(WIDTH/2 - 140, HEIGHT/2 - 60, 280, 120);
-        ctx.fillStyle = "#fff";
-        ctx.textAlign = "center";
-        ctx.font = "26px Arial";
-        ctx.fillText("Game Over", WIDTH/2, HEIGHT/2 - 20);
-        ctx.font = "18px Arial";
-        ctx.fillText("Press R or Reset to restart", WIDTH/2, HEIGHT/2 + 20);
-        ctx.textAlign = "start";
-      }
-    }
-
-    function loop() {
-      update();
-      render();
-      if (alive) requestAnimationFrame(loop);
-      else running = false;
-    }
-
-    function drawStart() {
-      ctx.fillStyle = "#87CEEB";
-      ctx.fillRect(0, 0, WIDTH, HEIGHT);
-      ctx.fillStyle = "#7C4A11";
-      ctx.fillRect(0, HEIGHT - GROUND, WIDTH, GROUND);
-      ctx.fillStyle = "#000";
-      ctx.font = "22px Arial";
-      ctx.fillText("Flappy Auto — Click Start", 100, 100);
-    }
-
-    // event listeners
-    startBtn.onclick = () => { if (!running) { resetGame(); running = true; requestAnimationFrame(loop); } };
-    resetBtn.onclick = () => resetGame();
-    autoBtn.onclick = () => {
-      autopilot = !autopilot;
-      autoBtn.textContent = `Autopilot: ${autopilot ? "ON" : "OFF"}`;
-      autoBtn.style.background = autopilot ? "#4caf50" : "#f44336";
-    };
-
-    window.addEventListener("keydown", e => {
-      if (e.code === "Space") flap();
-      if (e.code === "KeyR") resetGame();
-      if (e.code === "KeyA") autoBtn.click();
+    input.addEventListener("keypress", e => {
+      if (e.key === "Enter") sendMessage();
     });
-    canvas.addEventListener("mousedown", flap);
-
-    // init
-    drawStart();
   </script>
 </body>
 </html>
+
